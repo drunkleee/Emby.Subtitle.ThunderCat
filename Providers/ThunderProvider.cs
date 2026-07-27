@@ -83,13 +83,10 @@ namespace Emby.Subtitle.ThunderCat.Providers
                         .ConfigureAwait(false);
                     candidates.AddRange(queryCandidates);
 
-                    var requiredMatch = string.Equals(
-                        queryPlan.Queries[index],
-                        queryPlan.MediaCode,
-                        StringComparison.OrdinalIgnoreCase)
-                        ? SearchMatchKind.MediaCode
-                        : SearchMatchKind.Title;
-                    if (queryCandidates.Any(candidate => candidate.Match.Kind >= requiredMatch))
+                    if (queryCandidates.Any(candidate => SearchResultMatcher.IsSufficientForQuery(
+                            queryPlan.Queries[index],
+                            queryPlan.MediaCode,
+                            candidate.Match)))
                     {
                         break;
                     }
@@ -98,8 +95,9 @@ namespace Emby.Subtitle.ThunderCat.Providers
                 var deduplicator = new SubtitleResultDeduplicator();
                 var ordered = new List<RemoteSubtitleInfo>();
                 foreach (var candidate in candidates
-                             .OrderByDescending(item => item.MatchesRequestedLanguage)
-                             .ThenByDescending(item => item.Match.Rank)
+                             .Where(item => item.Match.IsEligible)
+                             .OrderByDescending(item => item.Match.Rank)
+                             .ThenByDescending(item => item.MatchesRequestedLanguage)
                              .ThenByDescending(item => item.UpstreamScore)
                              .ThenBy(item => item.Item.Name, StringComparer.OrdinalIgnoreCase))
                 {

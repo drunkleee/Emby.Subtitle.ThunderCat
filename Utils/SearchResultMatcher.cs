@@ -13,11 +13,18 @@ namespace Emby.Subtitle.ThunderCat.Utils
 
     internal sealed class SearchMatch
     {
-        public SearchMatch(SearchMatchKind kind, double similarity, long rank)
+        public SearchMatch(
+            SearchMatchKind kind,
+            double similarity,
+            long rank,
+            bool isEligible,
+            bool hasIdentifierConflict)
         {
             Kind = kind;
             Similarity = similarity;
             Rank = rank;
+            IsEligible = isEligible;
+            HasIdentifierConflict = hasIdentifierConflict;
         }
 
         public SearchMatchKind Kind { get; }
@@ -25,10 +32,17 @@ namespace Emby.Subtitle.ThunderCat.Utils
         public double Similarity { get; }
 
         public long Rank { get; }
+
+        public bool IsEligible { get; }
+
+        public bool HasIdentifierConflict { get; }
     }
 
     internal static class SearchResultMatcher
     {
+        private const double TitleSimilarityThreshold = 0.55d;
+        private const double CodeAwareTitleSimilarityThreshold = 0.65d;
+
         public static SearchMatch Evaluate(
             string? queryTitle,
             string? candidateTitle,
@@ -40,28 +54,60 @@ namespace Emby.Subtitle.ThunderCat.Utils
 
             if (cidMatch)
             {
-                return new SearchMatch(SearchMatchKind.Cid, similarity, 1_000_000L + similarityRank);
+                return CreateEligible(SearchMatchKind.Cid, similarity, 1_000_000L + similarityRank);
             }
 
+            var normalizedQueryCode = MediaCodeExtractor.Extract(queryCode) ?? queryCode?.Trim();
             var candidateCode = MediaCodeExtractor.Extract(candidateTitle);
-            if (!string.IsNullOrWhiteSpace(queryCode) &&
-                !string.IsNullOrWhiteSpace(candidateCode) &&
-                string.Equals(queryCode, candidateCode, StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrWhiteSpace(normalizedQueryCode) &&
+                !string.IsNullOrWhiteSpace(candidateCode))
             {
-                return new SearchMatch(SearchMatchKind.MediaCode, similarity, 800_000L + similarityRank);
+                if (MediaCodeExtractor.AreEquivalent(normalizedQueryCode, candidateCode))
+                {
+                    return CreateEligible(SearchMatchKind.MediaCode, similarity, 800_000L + similarityRank);
+                }
+
+                return new SearchMatch(
+                    SearchMatchKind.Weak,
+                    similarity,
+                    -1L,
+                    false,
+                    true);
             }
 
             if (Similarity.AreEquivalentTitles(queryTitle, candidateTitle))
             {
-                return new SearchMatch(SearchMatchKind.ExactTitle, similarity, 600_000L + similarityRank);
+                return CreateEligible(SearchMatchKind.ExactTitle, similarity, 600_000L + similarityRank);
             }
 
-            if (similarity >= 0.55d)
+            var titleThreshold = string.IsNullOrWhiteSpace(normalizedQueryCode)
+                ? TitleSimilarityThreshold
+                : CodeAwareTitleSimilarityThreshold;
+            if (similarity >= titleThreshold)
             {
-                return new SearchMatch(SearchMatchKind.Title, similarity, 300_000L + similarityRank);
+                return CreateEligible(SearchMatchKind.Title, similarity, 300_000L + similarityRank);
             }
 
-            return new SearchMatch(SearchMatchKind.Weak, similarity, similarityRank);
+            return new SearchMatch(
+                SearchMatchKind.Weak,
+                similarity,
+                similarityRank,
+                false,
+                false);
+        }
+
+        public static bool IsSufficientForQuery(string? query, string? queryCode, SearchMatch match)
+        {
+            if (!match.IsEligible)
+            {
+                return false;
+            }
+
+            var requiredMatch = !string.IsNullOrWhiteSpace(queryCode) &&
+                                string.Equals(query, queryCode, StringComparison.OrdinalIgnoreCase)
+                ? SearchMatchKind.MediaCode
+                : SearchMatchKind.Title;
+            return match.Kind >= requiredMatch;
         }
 
         public static string FormatDisplayName(string name, SearchMatchKind kind)
@@ -78,5 +124,8 @@ namespace Emby.Subtitle.ThunderCat.Utils
         }
 
         public static bool IsConfident(SearchMatchKind kind) => kind >= SearchMatchKind.Title;
+
+        private static SearchMatch CreateEligible(SearchMatchKind kind, double similarity, long rank) =>
+            new SearchMatch(kind, similarity, rank, true, false);
     }
 }
