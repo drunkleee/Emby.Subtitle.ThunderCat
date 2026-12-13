@@ -32,6 +32,31 @@ public sealed class LiveSearchProbeTests
 
     [Fact]
     [Trait("Category", "Live")]
+    public async Task EpisodeSearch_FindsMatchingEpisode_WhenEnabled()
+    {
+        if (Environment.GetEnvironmentVariable("THUNDERCAT_EPISODE_PROBE") != "1")
+        {
+            return;
+        }
+
+        var plan = SearchQueryBuilder.Create(new MediaBrowser.Controller.Subtitles.SubtitleSearchRequest
+        {
+            ContentType = MediaBrowser.Controller.Providers.VideoContentType.Episode,
+            SeriesName = "Breaking Bad",
+            ParentIndexNumber = 1,
+            IndexNumber = 1
+        });
+        using var source = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var results = await Task.WhenAll(ProbeSubtitleCatAsync(plan, source.Token), ProbeThunderAsync(plan, source.Token));
+        foreach (var candidates in results)
+        {
+            WriteProviderSummary(candidates);
+            Assert.Contains(candidates, item => item.Match.IsEligible);
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Live")]
     public async Task CurrentUpstreams_DoNotAdmitConflictingIdentifiers_WhenProbeIsEnabled()
     {
         if (!string.Equals(Environment.GetEnvironmentVariable(EnableVariable), "1", StringComparison.Ordinal))
@@ -91,7 +116,7 @@ public sealed class LiveSearchProbeTests
                     "SubtitleCat",
                     item.Title,
                     query,
-                    SearchResultMatcher.Evaluate(plan.RankingTitle, item.Title, plan.MediaCode, false)))
+                    plan.Evaluate(item.Title, false)))
                 .ToArray();
             candidates.AddRange(queryCandidates);
 
@@ -137,7 +162,7 @@ public sealed class LiveSearchProbeTests
                     "Thunder",
                     item.Name!,
                     query,
-                    SearchResultMatcher.Evaluate(plan.RankingTitle, item.Name, plan.MediaCode, false)))
+                    plan.Evaluate(item.Name!, false)))
                 .ToArray();
             candidates.AddRange(queryCandidates);
 

@@ -25,6 +25,10 @@ public sealed class SubtitleContentValidatorTests
     }
 
     [Theory]
+    [InlineData("{ \n \"message\": \"blocked\" }")]
+    [InlineData("[ {\"status\": 403} ]")]
+    [InlineData("<!-- proxy --> <html>blocked</html>")]
+    [InlineData("<script>location.reload()</script>")]
     [InlineData("<!doctype html><html><body>blocked</body></html>")]
     [InlineData("{\"error\":\"not found\"}")]
     public void IsSupportedText_RejectsUpstreamErrorDocuments(string content)
