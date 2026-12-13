@@ -55,7 +55,7 @@ namespace Emby.Subtitle.ThunderCat.Providers
                 return Array.Empty<RemoteSubtitleInfo>();
             }
 
-            var queryPlan = SearchQueryBuilder.Create(request.Name, request.MediaPath);
+            var queryPlan = SearchQueryBuilder.Create(request);
             if (queryPlan.Queries.Count == 0)
             {
                 return Array.Empty<RemoteSubtitleInfo>();
@@ -76,8 +76,7 @@ namespace Emby.Subtitle.ThunderCat.Providers
                             searchSource.Token.ThrowIfCancellationRequested();
                             var queryCandidates = await SearchQueryAsync(
                                     queryPlan.Queries[index],
-                                    queryPlan.RankingTitle,
-                                    queryPlan.MediaCode,
+                                    queryPlan,
                                     searchSource.Token)
                                 .ConfigureAwait(false);
                             candidates.AddRange(queryCandidates);
@@ -222,8 +221,7 @@ namespace Emby.Subtitle.ThunderCat.Providers
 
         private static async Task<IReadOnlyList<RankedCandidate>> SearchQueryAsync(
             string query,
-            string originalTitle,
-            string? extractedCode,
+            SearchQueryPlan plan,
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -261,7 +259,7 @@ namespace Emby.Subtitle.ThunderCat.Providers
 
                 candidates.Add(new RankedCandidate(
                     item,
-                    SearchResultMatcher.Evaluate(originalTitle, item.Title, extractedCode, false)));
+                    plan.Evaluate(item.Title, false)));
             }
 
             return candidates;

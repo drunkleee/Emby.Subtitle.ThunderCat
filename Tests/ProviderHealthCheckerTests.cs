@@ -29,8 +29,8 @@ public sealed class ProviderHealthCheckerTests
     [Fact]
     public void PluginMetadata_DerivesVersionAndUserAgentFromAssembly()
     {
-        Assert.Equal("1.4.1", PluginMetadata.Version);
-        Assert.Contains("ThunderCat/1.4.1", PluginMetadata.UserAgent, StringComparison.Ordinal);
+        Assert.Equal("1.5.0", PluginMetadata.Version);
+        Assert.Contains("ThunderCat/1.5.0", PluginMetadata.UserAgent, StringComparison.Ordinal);
         Assert.Equal("Emby Server 4.8.11.0", PluginMetadata.CompatibilityBaseline);
     }
 

@@ -40,13 +40,31 @@ namespace Emby.Subtitle.ThunderCat.Utils
                 lower.StartsWith("<head", StringComparison.Ordinal) ||
                 lower.StartsWith("<body", StringComparison.Ordinal) ||
                 lower.StartsWith("<?xml", StringComparison.Ordinal) ||
-                lower.StartsWith("{\"code\"", StringComparison.Ordinal) ||
-                lower.StartsWith("{\"error\"", StringComparison.Ordinal))
+                lower.StartsWith("<!--", StringComparison.Ordinal) ||
+                lower.StartsWith("<script", StringComparison.Ordinal) ||
+                LooksLikeJson(text))
             {
                 return false;
             }
 
             return HasAcceptableControlCharacterRatio(text);
+        }
+
+        private static bool LooksLikeJson(string text)
+        {
+            if (text[0] != '{' && text[0] != '[')
+            {
+                return false;
+            }
+
+            var index = 1;
+            while (index < text.Length && char.IsWhiteSpace(text[index]))
+            {
+                index++;
+            }
+
+            return index < text.Length && (text[index] == '"' ||
+                (text[0] == '[' ? text[index] == '{' || text[index] == ']' : text[index] == '}'));
         }
 
         private static string DecodePrefix(byte[] bytes, int maxBytes)

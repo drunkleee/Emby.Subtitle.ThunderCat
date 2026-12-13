@@ -12,6 +12,7 @@ It supports multilingual search, title matching, language normalization, file-ID
 
 ## Features
 
+- Search single episodes by series and episode number (`S01E02` or `1x02`). Prefer Emby numbering and recognize the original series name in filenames.
 - Search multilingual subtitles through SubtitleCat and rank results by title similarity.
 - Search Thunder and improve matching with local-file CID data.
 - Classify high-confidence results with compact `[CID]`, `[ID]`, and `[TITLE]` labels.

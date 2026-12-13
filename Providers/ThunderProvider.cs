@@ -71,7 +71,7 @@ namespace Emby.Subtitle.ThunderCat.Providers
                 return Array.Empty<RemoteSubtitleInfo>();
             }
 
-            var queryPlan = SearchQueryBuilder.Create(request.Name, request.MediaPath);
+            var queryPlan = SearchQueryBuilder.Create(request);
             if (queryPlan.Queries.Count == 0)
             {
                 return Array.Empty<RemoteSubtitleInfo>();
@@ -98,8 +98,7 @@ namespace Emby.Subtitle.ThunderCat.Providers
                             searchSource.Token.ThrowIfCancellationRequested();
                             var queryCandidates = await SearchQueryAsync(
                                     queryPlan.Queries[index],
-                                    queryPlan.RankingTitle,
-                                    queryPlan.MediaCode,
+                                    queryPlan,
                                     localCid,
                                     requestedLanguage,
                                     searchSource.Token)
@@ -226,8 +225,7 @@ namespace Emby.Subtitle.ThunderCat.Providers
 
         private async Task<IReadOnlyList<RankedCandidate>> SearchQueryAsync(
             string query,
-            string originalTitle,
-            string? extractedCode,
+            SearchQueryPlan plan,
             string? localCid,
             string requestedLanguage,
             CancellationToken cancellationToken)
@@ -302,7 +300,7 @@ namespace Emby.Subtitle.ThunderCat.Providers
                 var cidMatch = !string.IsNullOrWhiteSpace(localCid) &&
                                !string.IsNullOrWhiteSpace(item.Cid) &&
                                string.Equals(localCid, item.Cid, StringComparison.OrdinalIgnoreCase);
-                var match = SearchResultMatcher.Evaluate(originalTitle, item.Name, extractedCode, cidMatch);
+                var match = plan.Evaluate(item.Name!, cidMatch);
                 var language = LanguageNormalizer.ResolveReportedLanguage(requestedLanguage, item.Languages);
                 results.Add(new RankedCandidate(
                     item,
